@@ -26,4 +26,4 @@ jobs:
       - name: Check network boundary
         run: node tools/check-no-network.js
       - name: Run test suite
-        run: npm test
+        run: node --test --test-concurrency=1 "test/**/*.test.js"
