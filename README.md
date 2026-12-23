@@ -29,8 +29,9 @@ Work on Foldertrail is paused; nothing is being developed or supported right now
 - **Nothing is on sale and nothing is deployed.** The checkout link and the payment provider's ID in
   [src/config.js](src/config.js) are empty, so the page says "not on sale yet" and the download is switched off. No
   payment account exists, and no support address is published.
-- The latest full test run in this copy: 846 tests, 844 passed, 0 failed, 2 skipped (the skipped ones are opt-in
-  browser runs). Run `node tools/gate1/build.js` once first; one suite reads the generated check page.
+- The latest full test run in this copy: 848 tests, 846 passed, 0 failed, 2 skipped (the skipped ones are opt-in
+  browser runs). The check page `tools/gate1/check.html` is committed, so nothing has to be built first; after changing
+  a module it bundles, run `node tools/gate1/build.js` again (`test/gate1.test.js` fails while it is out of date).
 
 ## Run it locally
 
@@ -57,7 +58,8 @@ node --test --test-concurrency=2 test/ui.test.js      # one suite
 node tools/check-no-network.js                        # only src/app/license.js may make a network request
 ```
 
-Tests use `node:test` and synthetic data only. `tools/ui-dev/shoot.js` takes screenshots of every step of the
+The tests are run on Node.js 26. On Node.js 22 one of them fails: the memory check in `test/perf.test.js`, whose limit was
+measured on 26. Tests use `node:test` and synthetic data only. `tools/ui-dev/shoot.js` takes screenshots of every step of the
 converter in light and dark, at 1280 and 390 px, with a locally installed Google Chrome running headless
 ([tools/ui-dev/README.md](tools/ui-dev/README.md)); it is a development tool and never ships.
 

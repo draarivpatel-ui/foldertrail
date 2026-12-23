@@ -23,7 +23,8 @@
 // same-name copies, folders deeper than the cap, hundreds of lists, track and TrackSegments counts that disagree).
 //
 // A second test runs libraries that are huge in one dimension (scale cases below): each stage named must stay within
-// 6 × a same-size control on the ordinary path, and preview, dump and report together within 16 × the input. Cases
+// 6 × a same-size control on the ordinary path (or, where the ordinary path does less work, must not grow faster than
+// the library), and preview, dump and report together within 16 × the input. Cases
 // about other owners' files that fail today are marked todo, with the fix in the hand-over.
 //
 // More cases: BCR_FUZZ_CASES=50000 (default 3000), starting at BCR_FUZZ_FROM (default 0). Another seed: BCR_FUZZ_SEED=<n>.
@@ -1452,6 +1453,11 @@ const AMPLIFICATION = 16;
 const AMPLIFICATION_SLACK = 4 * 2 ** 20;
 const RATIO = 6;
 const RATIO_SLACK_MS = 500;
+// A case with `grows` is compared with itself: its library at GROWTH × the size. Linear work then takes at most GROWTH ×
+// as long and quadratic work GROWTH² ×, on a fast machine and a slow one, so the limit lies between the two.
+const GROWTH = 8;
+const GROWTH_LIMIT = 2 * GROWTH;
+const GROWTH_TRIES = 3;
 
 /** @param {number} lat @param {number} lon */
 const pt = (lat, lon) => ({ lat, lon, ele: null, time: null });
@@ -1468,6 +1474,12 @@ const brokenTrack = (/** @type {string} */ id, /** @type {string} */ name) => ({
 const listSpecs = (n, itemsOf, nameOf = (i) => `List ${i}`, parentOf = () => null) =>
   Array.from({ length: n }, (_, i) => ({ id: `l${i}`, name: nameOf(i), type: 'list', parentId: parentOf(i), itemIds: itemsOf(i) }));
 
+/** @param {number} n  waypoints that share one name, all in one list */
+const sameNameList = (n) => {
+  const items = Array.from({ length: n }, (_, i) => wpSpec(`w${i}`, 'Same'));
+  return { items, folders: listSpecs(1, () => items.map((i) => i.id)) };
+};
+
 /**
  * @typedef {object} ScaleCase
  * @property {string} name
@@ -1476,6 +1488,8 @@ const listSpecs = (n, itemsOf, nameOf = (i) => `List ${i}`, parentOf = () => nul
  * @property {() => any} build     a fixture description
  * @property {(() => any)|null} control  the same size on the ordinary path, or null
  * @property {string[]} compare    stages timed against the control
+ * @property {{stage: string, from: number, build: (n: number) => any}} [grows]  a stage timed against itself: `build(from)`
+ *   and `build(from × GROWTH)`
  * @property {boolean} [perItem]
  */
 
@@ -1571,17 +1585,13 @@ const SCALE_CASES = [
     compare: ['export'],
   },
   {
+    // Every copy gets a file of its own here, and different names share one file, so different names are no control.
     name: '4000 waypoints with the same name in one list',
     owner: 'src/app/pipeline.js',
-    build: () => {
-      const items = Array.from({ length: 4000 }, (_, i) => wpSpec(`w${i}`, 'Same'));
-      return { items, folders: listSpecs(1, () => items.map((i) => i.id)) };
-    },
-    control: () => {
-      const items = Array.from({ length: 4000 }, (_, i) => wpSpec(`w${i}`, `Point ${i}`));
-      return { items, folders: listSpecs(1, () => items.map((i) => i.id)) };
-    },
-    compare: ['export'],
+    build: () => sameNameList(4000),
+    control: null,
+    compare: [],
+    grows: { stage: 'export', from: 1000, build: (n) => sameNameList(n) },
   },
   {
     name: '4000 waypoints with the same name, no FolderData.gfi, one GPX per item',
@@ -1602,6 +1612,24 @@ const SCALE_CASES = [
 function scaleCaseInput(name, lib, perItem) {
   const built = buildLibrary(lib);
   return { name, supportedPath: false, files: new Map(built.files), manifest: built.manifest, expected: null, local: null, kml: true, perItem, backup: null, ops: [], log: [`scale: ${name}`], measureHeap: true };
+}
+
+/**
+ * Times work at size `from` and at GROWTH × `from`, and returns what is wrong with its growth, or null. Something else on
+ * the machine can only make a run slower, so the fastest run of each size counts, and a growth over the limit is
+ * measured again before it is believed.
+ * @param {number} from
+ * @param {(n: number) => Promise<number>} time  milliseconds for size n
+ */
+async function growthProblem(from, time) {
+  let small = Infinity;
+  let large = Infinity;
+  for (let i = 0; i < GROWTH_TRIES; i++) {
+    for (let k = 0; k < 3; k++) small = Math.min(small, await time(from));
+    large = Math.min(large, await time(from * GROWTH));
+    if (large <= GROWTH_LIMIT * small) return null;
+  }
+  return `${Math.round(small)} ms for ${from} and ${Math.round(large)} ms for ${from * GROWTH}: ${(large / small).toFixed(1)} × the time for ${GROWTH} × the size (limit ${GROWTH_LIMIT} ×)`;
 }
 
 /**
@@ -1627,6 +1655,15 @@ async function runScale(i, gc) {
     if (!(result.ms[stage] <= budget)) {
       failures.push(`not linear: ${stage} took ${Math.round(result.ms[stage])} ms, the control ${Math.round(controlMs[stage] ?? 0)} ms (budget ${Math.round(budget)} ms)`);
     }
+  }
+  if (sc.grows) {
+    const { stage, from, build } = sc.grows;
+    const problem = await growthProblem(from, async (n) => {
+      const run = await runCase(scaleCaseInput(`${sc.name} (${n})`, build(n), perItem), gc);
+      failures.push(...run.failures.map((f) => `at ${n}: ${f}`));
+      return run.ms[stage];
+    });
+    if (problem) failures.push(`not linear: ${stage} took ${problem}`);
   }
   const out = result.sizes.preview + result.sizes.dump + result.sizes.report;
   if (out > AMPLIFICATION * result.sizes.input + AMPLIFICATION_SLACK) {
@@ -1863,6 +1900,19 @@ if (ROLE === null) {
           assert.deepEqual(mine, []);
         });
       }
+    });
+
+    test('the growth check passes linear work on a slow or busy machine and fails quadratic work', async () => {
+      const linear = (/** @type {number} */ n) => 20 + n * 0.2;
+      assert.equal(await growthProblem(1000, async (n) => linear(n)), null);
+      assert.equal(await growthProblem(1000, async (n) => 40 * linear(n)), null, 'a machine 40 times slower');
+      // Every third run held up for five seconds by something else, the first large one among them.
+      let runs = 0;
+      assert.equal(await growthProblem(1000, async (n) => linear(n) + (runs++ % 3 === 0 ? 5000 : 0)), null);
+      // Quadratic work, alone and on top of the linear work it would hide behind (0.8 of it at 4000).
+      assert.match(String(await growthProblem(1000, async (n) => n * n * 1e-4)), /64\.0 × the time for 8 × the size/);
+      assert.match(String(await growthProblem(1000, async (n) => linear(n) + n * n * 4e-5)), /× the time/);
+      assert.match(String(await growthProblem(1000, async (n) => 40 * (linear(n) + n * n * 4e-5))), /× the time/, 'also on the slow machine');
     });
 
     test('the checks catch what they are for', () => {
