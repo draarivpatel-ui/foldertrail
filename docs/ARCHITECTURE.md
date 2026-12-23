@@ -87,7 +87,7 @@ tools/
   build.js            builds dist/ and refuses anything the CSP would block or that loads from another origin
   serve.js            local static server for dist/ that applies site/_headers (127.0.0.1 only)
   check-no-network.js only src/app/license.js may use a network API, and only toward the two provider origins (§10)
-  fixtures/           independent synthetic library writer and its 32 scenarios (FORMAT.md §12); imports nothing
+  fixtures/           independent synthetic library writer and its 34 scenarios (FORMAT.md §12); imports nothing
                       from src/
   gate1/              the Gate 1 kit (synthetic GPX, step list, structure-only check page)
   ui-dev/             development fakes (worker, config, license) and shoot.js (headless-Chrome screenshots)

@@ -17,13 +17,13 @@ BaseCamp are trademarks of Garmin Ltd. or its subsidiaries.
 Work on Foldertrail is paused; nothing is being developed or supported right now. Where it stood when it stopped:
 
 - **Gate 1 has been run against real BaseCamp 4.8.13 for Mac, with made-up content only.** Gate 1 is the check that
-  the reader agrees with files a real BaseCamp wrote ([tools/gate1/STEPS.md](tools/gate1/STEPS.md)). Run 1 (commit
-  `a5e157b` added the samples) produced real Mac libraries; the Mac layouts were then measured on those samples and
-  implemented (`96ee54d`, "H-MAC48"), with tests against the real samples, a mutation sweep and an end-to-end run on
+  the reader agrees with files a real BaseCamp wrote ([tools/gate1/STEPS.md](tools/gate1/STEPS.md)). Run 1
+  produced real Mac libraries; the Mac layouts were then measured on those samples and
+  implemented ("H-MAC48"), with tests against the real samples, a mutation sweep and an end-to-end run on
   real folders and BaseCamp's own `.Backup` ([testdata/basecamp-real/](testdata/basecamp-real/README.md)). Run 2 added
   structured lists and BaseCamp's own exports. A third run kit (made-up GPX files exercising Garmin extension
-  features, `ece17e3`) was prepared. After this, the site and help copy was changed to say the converter has been
-  checked against real BaseCamp 4.8.13 for Mac libraries (`8a90001`).
+  features) was prepared. After this, the site and help copy was changed to say the converter has been
+  checked against real BaseCamp 4.8.13 for Mac libraries.
 - **Windows libraries are still unchecked.** They may work but no real Windows library has been tried.
 - **Only made-up content has been tested.** No library with real places or names is in this repository.
 - **Nothing is on sale and nothing is deployed.** The checkout link and the payment provider's ID in
@@ -58,7 +58,7 @@ node --test --test-concurrency=2 test/ui.test.js      # one suite
 node tools/check-no-network.js                        # only src/app/license.js may make a network request
 ```
 
-The tests are run on Node.js 26. On Node.js 22 one of them fails: the memory check in `test/perf.test.js`, whose limit was
+The tests are run on Node.js 26. On Node.js 22 one of them can fail: the memory check in `test/perf.test.js`, whose limit was
 measured on 26. Tests use `node:test` and synthetic data only. `tools/ui-dev/shoot.js` takes screenshots of every step of the
 converter in light and dark, at 1280 and 390 px, with a locally installed Google Chrome running headless
 ([tools/ui-dev/README.md](tools/ui-dev/README.md)); it is a development tool and never ships.
