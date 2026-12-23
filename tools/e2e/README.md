@@ -10,7 +10,7 @@ Development only. Nothing here is copied into `dist/` (tools/build.js copies onl
 
 ## What one run checks
 
-For each of the 32 scenarios in `tools/fixtures`, handed over as a folder (`DOM.setFileInputFiles` on `#folder-input`
+For each of the 34 scenarios in `tools/fixtures`, handed over as a folder (`DOM.setFileInputFiles` on `#folder-input`
 with the folder that holds `Database/4.8`) and as a `.Backup` file (`#file-input`), plus two scenarios handed over as
 the `4.8` folder itself, plus `e2e-bulk` (a bigger made-up library built with the fixture writer, about 11 MB, only for
 the memory and time figures):
