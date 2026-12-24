@@ -58,7 +58,8 @@ node --test --test-concurrency=2 test/ui.test.js      # one suite
 node tools/check-no-network.js                        # only src/app/license.js may make a network request
 ```
 
-The tests are run on Node.js 26. On Node.js 22 one of them can fail: the memory check in `test/perf.test.js`, whose limit was
+The supported test environment is macOS with Node.js 26. The suites use the `xmllint`, `unzip` and `ditto` tools that
+macOS provides. On Node.js 22 one of them can fail: the memory check in `test/perf.test.js`, whose limit was
 measured on 26. Tests use `node:test` and synthetic data only. `tools/ui-dev/shoot.js` takes screenshots of every step of the
 converter in light and dark, at 1280 and 390 px, with a locally installed Google Chrome running headless
 ([tools/ui-dev/README.md](tools/ui-dev/README.md)); it is a development tool and never ships.
