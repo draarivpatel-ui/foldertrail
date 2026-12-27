@@ -5,7 +5,8 @@
 //
 // The browser part is OPT-IN, so the normal suite stays fast. Run it through the heavy-job wrapper:
 //   env BCR_E2E=1 node --test test/e2e.test.js
-// BCR_E2E_OUT=<dir> keeps the build, fixtures, downloads and summary.md there (default: a temporary folder, removed).
+// BCR_E2E_OUT=<dir> keeps the build, downloads and summary.md there (default: a temporary folder, removed).
+// Each run removes only its own temporary fixture folder under the output directory.
 // BCR_E2E_ONLY=name,name limits the scenarios (the per-scenario tests of the others are then skipped).
 //
 // The first tests below always run (no browser, milliseconds): they check the harness's own GPX reader and
@@ -31,6 +32,15 @@ import { summarySentence } from '../src/app/ui.js';
 
 // ---------------------------------------------------------------------------------------------
 // The harness itself (always on)
+
+test('e2e harness: Permissions-Policy warnings are not CSP violations', async () => {
+  const { isCspLogEntry } = await import('../tools/e2e/run.js');
+  assert.equal(typeof isCspLogEntry, 'function', 'the CSP log classifier is missing');
+  assert.equal(isCspLogEntry({ source: 'security', text: "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'." }), false);
+  assert.equal(isCspLogEntry({ source: 'security', text: 'Content Security Policy: blocked a script' }), true);
+  assert.equal(isCspLogEntry({ source: 'network', text: 'Content Security Policy: blocked a script' }), true);
+  assert.equal(isCspLogEntry({ source: 'network', text: 'ordinary network warning' }), false);
+});
 
 /** A fixture item as the app's model item, for the real GPX writer. */
 function toModel(/** @type {any} */ item, /** @type {number} */ i) {

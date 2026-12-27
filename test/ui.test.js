@@ -14,6 +14,7 @@ import {
   formatNumber,
   groupNotConverted,
   joinWords,
+  listShortfalls,
   metaLine,
   normalisePreview,
   normaliseProblems,
@@ -98,6 +99,23 @@ test('formatBytes and safeZipName', () => {
   for (const bad of ['../evil.zip', 'a/b.zip', 'x.exe', '', null, '.hidden.zip', `${'a'.repeat(200)}.zip`]) {
     assert.equal(safeZipName(bad, day), 'foldertrail-export-2026-10-06.zip', String(bad));
   }
+});
+
+test('list shortfalls count one duplicate name in each of two lists', () => {
+  const preview = normalisePreview(samplePreview({
+    duplicates: [{ kind: 'waypoint', name: 'Fuel', copies: 2, listIds: ['l1', 'l2'] }],
+  }));
+  const shortfalls = listShortfalls(preview);
+  assert.deepEqual(shortfalls.get('l1')?.duplicates, { waypoints: 1, tracks: 0, routes: 0 });
+  assert.deepEqual(shortfalls.get('l2')?.duplicates, { waypoints: 1, tracks: 0, routes: 0 });
+});
+
+test('formatBytes promotes rounded kilobytes to megabytes', () => {
+  assert.equal(formatBytes(999_999), '1.0 MB');
+});
+
+test('formatBytes promotes rounded megabytes to gigabytes', () => {
+  assert.equal(formatBytes(999_999_999), '1.0 GB');
 });
 
 /**
@@ -1628,6 +1646,7 @@ test('the done view says where the files are for the options chosen, not always 
   assert.match(perItem, /a folder for each list/);
   const flat = words({ kml: false, perItem: false }, true);
   assert.match(flat, /grouped by type/);
+  assert.doesNotMatch(flat, /Waypoints\.gpx|Tracks\.gpx|Routes\.gpx/, 'no file is named when that kind may be absent');
   assert.doesNotMatch(flat, /in your folders|KML/);
   const html = readFileSync(new URL('../site/app/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /holds one file per\s+list, in your folders/, 'the static sentence is gone (it was false for the other options)');

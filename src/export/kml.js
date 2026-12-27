@@ -243,8 +243,8 @@ function* placemark(item, indent, tally) {
   }
 
   yield placemarkHead(item, trackStyleId(item.color, tally), indent, tally);
-  const segments = (Array.isArray(item.segments) ? item.segments : []).map((s) => (Array.isArray(s) ? s : []));
-  const nonEmpty = segments.filter((s) => s.length > 0);
+  const segments = item.segments;
+  const nonEmpty = (Array.isArray(segments) ? segments : []).filter((s) => Array.isArray(s) && s.length > 0);
   const scans = nonEmpty.map(scanLine);
   const used = scans.reduce((sum, scan) => sum + scan.usable, 0);
   // One line per segment, so gaps in the recording stay gaps. Segments whose points are all

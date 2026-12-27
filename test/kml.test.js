@@ -434,6 +434,21 @@ describe('KML writer', () => {
     assert.throws(() => [...kmlChunks(lib, {}, /** @type {any} */ (null))], TypeError);
   });
 
+  test('a track segments getter is read once per document', () => {
+    let reads = 0;
+    const lazy = trk('Lazy');
+    Object.defineProperty(lazy, 'segments', {
+      enumerable: true,
+      get: () => {
+        reads++;
+        return trk('Lazy').segments;
+      },
+    });
+    const { xml } = writeKml(library([lazy], []));
+    assert.equal(reads, 1);
+    assert.match(xml, /<LineString>/);
+  });
+
   test('10 000 items in 1 000 lists write in well under a second', () => {
     const items = Array.from({ length: 10_000 }, (_, i) => wpt(`i${i}`, { lat: (i % 180) - 89.5, lon: (i % 360) - 179.5 }));
     const folders = Array.from({ length: 1000 }, (_, l) => list(`l${l}`, `List ${l}`, null, items.slice(l * 10, l * 10 + 10).map((i) => i.id)));

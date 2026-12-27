@@ -24,27 +24,32 @@ if (args.length === 0 || args[0].startsWith('-')) {
   process.exit(2);
 }
 const out = path.resolve(args[0]);
-const chosen = args.length > 1 ? args.slice(1).map((n) => getScenario(n)) : SCENARIOS;
+// A name given twice is written once.
+const chosen = args.length > 1 ? [...new Set(args.slice(1))].map((n) => getScenario(n)) : SCENARIOS;
+
+// Refuse every existing target before building or writing any scenario.
+for (const s of chosen) {
+  const root = path.join(out, s.name);
+  const targets = [root, path.join(out, `${s.name}.Backup`), path.join(out, `${s.name}.expected.json`)];
+  for (const target of targets) {
+    if (fs.lstatSync(target, { throwIfNoEntry: false })) {
+      console.error(`refusing to replace ${target}: choose a new empty output folder`);
+      process.exit(1);
+    }
+  }
+}
 
 for (const s of chosen) {
   const { built, expected, exercises } = buildScenario(s);
   const root = path.join(out, s.name);
-  if (fs.existsSync(root)) {
-    // Only ever replace a folder this tool wrote before; never delete anything else.
-    if (!fs.existsSync(path.join(root, 'Database')) || fs.readdirSync(root).some((n) => n !== 'Database')) {
-      console.error(`refusing to replace ${root}: it was not written by this tool`);
-      process.exit(1);
-    }
-    fs.rmSync(path.join(root, 'Database'), { recursive: true, force: true });
-  }
   const db = path.join(root, 'Database', built.databaseVersion);
   for (const [rel, bytes] of built.files) {
     const file = path.join(db, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, bytes);
+    fs.writeFileSync(file, bytes, { flag: 'wx' });
   }
-  fs.writeFileSync(path.join(out, `${s.name}.Backup`), await buildBackup(built));
+  fs.writeFileSync(path.join(out, `${s.name}.Backup`), await buildBackup(built), { flag: 'wx' });
   const meta = { name: s.name, title: s.title, covers: s.covers, supportedPath: s.supportedPath, exercises, notes: s.notes ?? [] };
-  fs.writeFileSync(path.join(out, `${s.name}.expected.json`), `${JSON.stringify({ scenario: meta, expected }, null, 2)}\n`);
+  fs.writeFileSync(path.join(out, `${s.name}.expected.json`), `${JSON.stringify({ scenario: meta, expected }, null, 2)}\n`, { flag: 'wx' });
   console.log(`${s.name}: ${built.files.size} files`);
 }

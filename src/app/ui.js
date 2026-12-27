@@ -374,7 +374,7 @@ export function listShortfalls(preview) {
  */
 export function nextSteps(options, treeMissing) {
   const gpx = treeMissing
-    ? 'Open the GPX folder. Your items are grouped by type there: Waypoints.gpx, Tracks.gpx and Routes.gpx.'
+    ? 'Open the GPX folder. Your items are grouped by type there.'
     : options.perItem
       ? 'Open the GPX folder. It has a folder for each list, inside your folders, with one GPX file per item.'
       : 'Open the GPX folder. It has one GPX file for each list, inside your folders.';
@@ -410,6 +410,11 @@ export function formatBytes(bytes) {
   let value = bytes / 1000;
   let i = 0;
   while (value >= 1000 && i < units.length - 1) {
+    value /= 1000;
+    i++;
+  }
+  const rounded = value >= 100 ? Math.round(value) : Number(value.toFixed(1));
+  if (rounded >= 1000 && i < units.length - 1) {
     value /= 1000;
     i++;
   }

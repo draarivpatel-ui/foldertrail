@@ -6,6 +6,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ByteSink, encodeText, headerBytes, frameRecord, V_BODY, E_BODY, X_BODY, latToSemicircles, lonToSemicircles,
   semicirclesToDegrees, msToSeconds, waypointBody, trackBody, routeBody, buildLibrary, prng, makeUuid, TWO31,
@@ -639,4 +644,93 @@ test('.Backup variants: deflated, ZIP64 and without folder entries', async () =>
     if (opts.directories === false) assert.equal(archive.entries.length, files.length);
   }
   assert.throws(() => backupEntries(built, { name: '../escape' }), RangeError);
+});
+
+function runFixtureCli(dir, names = ['nested-tree', 'minimal']) {
+  return spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL('../tools/fixtures/build.js', import.meta.url)), dir, ...names],
+    { encoding: 'utf8' },
+  );
+}
+
+test('the fixture CLI writes a scenario named twice once, and the ones after it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bcr-fixtures-cli-'));
+  try {
+    const result = runFixtureCli(dir, ['minimal', 'minimal', 'nested-tree']);
+    assert.equal(result.status, 0, result.stderr);
+    for (const name of ['minimal', 'nested-tree']) assert.ok(existsSync(join(dir, `${name}.expected.json`)), name);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the fixture CLI refuses existing paths before writing anything', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bcr-fixtures-cli-'));
+  const root = join(dir, 'minimal');
+  const userFile = join(root, 'Database', 'user.txt');
+  const backup = join(dir, 'minimal.Backup');
+  const expected = join(dir, 'minimal.expected.json');
+  const nested = join(dir, 'nested-tree');
+  const snapshot = () => ({
+    nested: existsSync(nested),
+    user: existsSync(userFile) ? readFileSync(userFile, 'utf8') : null,
+    backup: existsSync(backup) ? readFileSync(backup, 'utf8') : null,
+    expected: existsSync(expected) ? readFileSync(expected, 'utf8') : null,
+  });
+  try {
+    mkdirSync(join(root, 'Database'), { recursive: true });
+    writeFileSync(userFile, 'keep the user file');
+    writeFileSync(backup, 'keep the user backup');
+    writeFileSync(expected, 'keep the user expectation');
+    const before = snapshot();
+    const result = runFixtureCli(dir);
+    assert.deepEqual(snapshot(), before, 'existing files and the not-yet-written scenario are untouched');
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /refusing to replace .*minimal: choose a new empty output folder/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+for (const [label, suffix] of [['backup', '.Backup'], ['expected json', '.expected.json']]) {
+  test(`the fixture CLI refuses only an existing ${label} before writing anything`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bcr-fixtures-cli-'));
+    const target = join(dir, `minimal${suffix}`);
+    const root = join(dir, 'minimal');
+    const nested = join(dir, 'nested-tree');
+    try {
+      writeFileSync(target, 'keep the user file');
+      const result = runFixtureCli(dir);
+      assert.equal(readFileSync(target, 'utf8'), 'keep the user file');
+      assert.equal(existsSync(nested), false, 'an earlier scenario was written before the sidecar was refused');
+      assert.equal(existsSync(root), false, 'the scenario with the sidecar was written');
+      assert.equal(result.status, 1, result.stderr);
+      assert.ok(result.stderr.includes(`refusing to replace ${target}: choose a new empty output folder`), result.stderr);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+test('the fixture CLI refuses a dangling backup link before writing anything', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bcr-fixtures-cli-'));
+  const outside = join(dir, 'outside');
+  const target = join(outside, 'new.bin');
+  const link = join(dir, 'minimal.Backup');
+  const root = join(dir, 'minimal');
+  const nested = join(dir, 'nested-tree');
+  try {
+    mkdirSync(outside);
+    symlinkSync(target, link);
+    const result = runFixtureCli(dir);
+    assert.equal(existsSync(target), false, 'the dangling backup link was followed');
+    assert.equal(existsSync(nested), false, 'an earlier scenario was written before the link was refused');
+    assert.equal(existsSync(root), false, 'the scenario with the dangling link was written');
+    assert.equal(lstatSync(link).isSymbolicLink(), true, 'the dangling link was replaced');
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes(`refusing to replace ${link}: choose a new empty output folder`), result.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
