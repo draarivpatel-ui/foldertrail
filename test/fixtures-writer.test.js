@@ -646,13 +646,24 @@ test('.Backup variants: deflated, ZIP64 and without folder entries', async () =>
   assert.throws(() => backupEntries(built, { name: '../escape' }), RangeError);
 });
 
-function runFixtureCli(dir) {
+function runFixtureCli(dir, names = ['nested-tree', 'minimal']) {
   return spawnSync(
     process.execPath,
-    [fileURLToPath(new URL('../tools/fixtures/build.js', import.meta.url)), dir, 'nested-tree', 'minimal'],
+    [fileURLToPath(new URL('../tools/fixtures/build.js', import.meta.url)), dir, ...names],
     { encoding: 'utf8' },
   );
 }
+
+test('the fixture CLI writes a scenario named twice once, and the ones after it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bcr-fixtures-cli-'));
+  try {
+    const result = runFixtureCli(dir, ['minimal', 'minimal', 'nested-tree']);
+    assert.equal(result.status, 0, result.stderr);
+    for (const name of ['minimal', 'nested-tree']) assert.ok(existsSync(join(dir, `${name}.expected.json`)), name);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('the fixture CLI refuses existing paths before writing anything', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bcr-fixtures-cli-'));

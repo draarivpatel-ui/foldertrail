@@ -24,7 +24,8 @@ if (args.length === 0 || args[0].startsWith('-')) {
   process.exit(2);
 }
 const out = path.resolve(args[0]);
-const chosen = args.length > 1 ? args.slice(1).map((n) => getScenario(n)) : SCENARIOS;
+// A name given twice is written once.
+const chosen = args.length > 1 ? [...new Set(args.slice(1))].map((n) => getScenario(n)) : SCENARIOS;
 
 // Refuse every existing target before building or writing any scenario.
 for (const s of chosen) {
