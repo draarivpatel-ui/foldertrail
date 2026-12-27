@@ -31,7 +31,7 @@ for (const s of chosen) {
   const root = path.join(out, s.name);
   const targets = [root, path.join(out, `${s.name}.Backup`), path.join(out, `${s.name}.expected.json`)];
   for (const target of targets) {
-    if (fs.existsSync(target)) {
+    if (fs.lstatSync(target, { throwIfNoEntry: false })) {
       console.error(`refusing to replace ${target}: choose a new empty output folder`);
       process.exit(1);
     }
@@ -45,10 +45,10 @@ for (const s of chosen) {
   for (const [rel, bytes] of built.files) {
     const file = path.join(db, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, bytes);
+    fs.writeFileSync(file, bytes, { flag: 'wx' });
   }
-  fs.writeFileSync(path.join(out, `${s.name}.Backup`), await buildBackup(built));
+  fs.writeFileSync(path.join(out, `${s.name}.Backup`), await buildBackup(built), { flag: 'wx' });
   const meta = { name: s.name, title: s.title, covers: s.covers, supportedPath: s.supportedPath, exercises, notes: s.notes ?? [] };
-  fs.writeFileSync(path.join(out, `${s.name}.expected.json`), `${JSON.stringify({ scenario: meta, expected }, null, 2)}\n`);
+  fs.writeFileSync(path.join(out, `${s.name}.expected.json`), `${JSON.stringify({ scenario: meta, expected }, null, 2)}\n`, { flag: 'wx' });
   console.log(`${s.name}: ${built.files.size} files`);
 }

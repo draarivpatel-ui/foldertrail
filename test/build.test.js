@@ -18,6 +18,8 @@ const CLEAN_PAGE = `<!doctype html>
 <a href="../">Home</a><a href="mailto:someone@example.invalid">Mail</a><p>Text that mentions https://example.com is fine.</p>
 </body></html>`;
 
+const OLD_MARKER_TEXT = 'Made by tools/build.js. This whole folder is replaced on every build.\n';
+
 /** Makes a throwaway repository with site/ and src/ to build. */
 async function fixtureRepo(page = CLEAN_PAGE) {
   const root = await mkdtemp(join(tmpdir(), 'ft-build-'));
@@ -154,6 +156,66 @@ test('output safety: inexact marker text cannot authorize deletion', async () =>
     assert.equal(await readFile(join(out, 'precious.txt'), 'utf8').catch(() => null), 'keep me', 'the precious file was deleted');
     assert.equal(await readFile(join(out, '.foldertrail-build'), 'utf8').catch(() => null), 'not a build marker\n');
     assert.ok(error instanceof BuildError, 'the build accepted an inexact marker');
+    assert.match(error.message, /was not made by this script/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('output safety: the literal marker from older builds allows replacement', async () => {
+  const root = await fixtureRepo();
+  const out = join(root, 'dist');
+  const marker = join(out, '.foldertrail-build');
+  const precious = join(out, 'precious.txt');
+  try {
+    await mkdir(out);
+    await writeFile(marker, OLD_MARKER_TEXT);
+    await writeFile(precious, 'old output');
+    await build({ root, outDir: out });
+    assert.equal(await readFile(join(out, 'js/format/a.js'), 'utf8'), 'export const a = 1;\n');
+    assert.equal(await readFile(marker, 'utf8'), OLD_MARKER_TEXT);
+    assert.equal(await readFile(precious, 'utf8').catch(() => null), null, 'the marked old output was not replaced');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('output safety: a marker with extra text after the literal marker is refused', async () => {
+  const root = await fixtureRepo();
+  const out = join(root, 'dist');
+  const marker = join(out, '.foldertrail-build');
+  const precious = join(out, 'precious.txt');
+  const text = `${OLD_MARKER_TEXT}extra\n`;
+  try {
+    await mkdir(out);
+    await writeFile(marker, text);
+    await writeFile(precious, 'keep me');
+    const error = await build({ root, outDir: out }).then(() => null, (e) => e);
+    assert.equal(await readFile(precious, 'utf8').catch(() => null), 'keep me', 'the precious file was deleted');
+    assert.equal(await readFile(marker, 'utf8').catch(() => null), text);
+    assert.ok(error instanceof BuildError, 'the build accepted a marker with extra text');
+    assert.match(error.message, /was not made by this script/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('output safety: a linked marker cannot authorize deletion', async () => {
+  const root = await fixtureRepo();
+  const out = join(root, 'dist');
+  const marker = join(out, '.foldertrail-build');
+  const markerTarget = join(root, 'marker-target');
+  const precious = join(out, 'precious.txt');
+  try {
+    await writeFile(markerTarget, OLD_MARKER_TEXT);
+    await mkdir(out);
+    await symlink(markerTarget, marker);
+    await writeFile(precious, 'keep me');
+    const error = await build({ root, outDir: out }).then(() => null, (e) => e);
+    assert.equal((await lstat(marker)).isSymbolicLink(), true, 'the linked marker was replaced');
+    assert.equal(await readFile(markerTarget, 'utf8'), OLD_MARKER_TEXT);
+    assert.equal(await readFile(precious, 'utf8').catch(() => null), 'keep me', 'the precious file was deleted');
+    assert.ok(error instanceof BuildError, 'the build accepted a linked marker');
     assert.match(error.message, /was not made by this script/);
   } finally {
     await rm(root, { recursive: true, force: true });
