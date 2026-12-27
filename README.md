@@ -29,9 +29,10 @@ Work on Foldertrail is paused; nothing is being developed or supported right now
 - **Nothing is on sale and nothing is deployed.** The checkout link and the payment provider's ID in
   [src/config.js](src/config.js) are empty, so the page says "not on sale yet" and the download is switched off. No
   payment account exists, and no support address is published.
-- The latest full test run in this copy: 848 tests, 846 passed, 0 failed, 2 skipped (the skipped ones are opt-in
-  browser runs). The check page `tools/gate1/check.html` is committed, so nothing has to be built first; after changing
-  a module it bundles, run `node tools/gate1/build.js` again (`test/gate1.test.js` fails while it is out of date).
+- The recorded macOS run at `d16a6ff` reported 848 tests: 846 passed, 0 failed and 2 skipped. The end-to-end browser
+  suite, full-size performance test and security browser test are opt-in; their test files name the environment variables.
+  The check page `tools/gate1/check.html` is committed, so nothing has to be built first; after changing a module it
+  bundles, run `node tools/gate1/build.js` again (`test/gate1.test.js` fails while it is out of date).
 
 ## Run it locally
 
@@ -45,10 +46,12 @@ node tools/serve.js      # serves dist/ at http://127.0.0.1:8787/ (the converter
 
 `tools/serve.js` listens on 127.0.0.1 only and sends every file with the headers from `site/_headers`, the module
 worker included, so the page runs under its real Content-Security-Policy. Options: `--port`, `--root`, `--headers`.
-`node tools/build.js --out <dir>` builds somewhere else; the build only ever replaces a folder it made itself.
+`node tools/build.js --out <dir>` builds somewhere else; the build replaces only a folder marked by an earlier build or
+an empty folder.
 
 To try a library without a real one, build a synthetic one with `node tools/fixtures/build.js <out-dir> [scenario…]`
-(`--list` shows the scenarios; every name, place and time in them is made up).
+(`--list` shows the scenarios; every name, place and time in them is made up). Choose a new empty output folder: the
+command refuses to replace an existing scenario folder, `.Backup` or `.expected.json`.
 
 ## Test
 
@@ -81,7 +84,8 @@ tools/            build.js, serve.js, check-no-network.js; fixtures/ (synthetic 
 docs/             FORMAT, ARCHITECTURE, DECISIONS, brand, help articles, research/
 ```
 
-`tools/build.js` copies `site/` as it is and `src/**/*.js` to `dist/js/`, so `src/app/main.js` is served as
+`tools/build.js` copies `site/` and `src/**/*.js` to `dist/`, keeping paths and putting the source modules under
+`dist/js/`. Dotfiles and the development probe `src/app/probe.js` are excluded, so `src/app/main.js` is served as
 `/js/app/main.js`. `dist/` is not checked in.
 
 ## Privacy model
@@ -94,8 +98,8 @@ docs/             FORMAT, ARCHITECTURE, DECISIONS, brand, help articles, researc
   toward the two provider origins; `tools/check-no-network.js` checks that. Every file is served with a strict
   Content-Security-Policy (`site/_headers`): scripts, styles and fonts from this site only, images from this site or
   inline `data:` URIs, connections only to the two providers, no forms, no framing.
-- **No analytics, cookies, ads, third-party scripts or web fonts.** `localStorage` holds an accepted license key and
-  nothing else; `sessionStorage` notes that it was re-checked this session.
+- **No analytics, cookies, ads, third-party scripts or web fonts.** `localStorage` holds only the accepted license key,
+  its provider and a format version; `sessionStorage` notes that it was re-checked this session.
 - **The diagnostic report is structure only** (sizes, counts, lengths, version numbers; no names, places, times or
   paths), is shown to the user, and is never sent by the app.
 - **Links to other sites** (the guide's sources) are plain links the user clicks, with `rel="noopener noreferrer"`;
