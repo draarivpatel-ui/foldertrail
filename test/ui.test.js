@@ -14,6 +14,7 @@ import {
   formatNumber,
   groupNotConverted,
   joinWords,
+  listShortfalls,
   metaLine,
   normalisePreview,
   normaliseProblems,
@@ -98,6 +99,14 @@ test('formatBytes and safeZipName', () => {
   for (const bad of ['../evil.zip', 'a/b.zip', 'x.exe', '', null, '.hidden.zip', `${'a'.repeat(200)}.zip`]) {
     assert.equal(safeZipName(bad, day), 'foldertrail-export-2026-10-06.zip', String(bad));
   }
+});
+
+test('list shortfalls count every duplicate copy once per list', () => {
+  const preview = normalisePreview(samplePreview({
+    duplicates: [{ kind: 'waypoint', name: 'Fuel', copies: 2, listIds: ['l1', 'l1'] }],
+  }));
+  const shortfalls = listShortfalls(preview);
+  assert.deepEqual(shortfalls.get('l1')?.duplicates, { waypoints: 2, tracks: 0, routes: 0 });
 });
 
 /**
@@ -1395,8 +1404,8 @@ test('a list whose items will not come along says so instead of "Empty", in its 
     assert.doesNotMatch(coast.textContent, /empty/i, 'before: "Empty", though BaseCamp shows two routes and a waypoint in it');
     assert.equal(coast.querySelector('.row-sub').textContent, 'nothing that converts');
     assert.match(coast.textContent, /2 routes not converted/);
-    assert.match(coast.textContent, /1 waypoint in “_Duplicate names”/);
-    assert.equal(coast.getAttribute('aria-label'), 'Coast leg, list, nothing that converts, 2 routes not converted, 1 waypoint in “_Duplicate names”');
+    assert.match(coast.textContent, /2 waypoints in “_Duplicate names”/);
+    assert.equal(coast.getAttribute('aria-label'), 'Coast leg, list, nothing that converts, 2 routes not converted, 2 waypoints in “_Duplicate names”');
     const inbox = rows.find((/** @type {any} */ r) => r.dataset.id === 'l3');
     assert.match(inbox.textContent, /1 route not converted/, 'an item in two lists is flagged in both');
     assert.equal(inbox.getAttribute('aria-label'), 'Inbox, list, 2 waypoints and 1 route, 1 route not converted');
