@@ -413,6 +413,11 @@ export function formatBytes(bytes) {
     value /= 1000;
     i++;
   }
+  const rounded = value >= 100 ? Math.round(value) : Number(value.toFixed(1));
+  if (rounded >= 1000 && i < units.length - 1) {
+    value /= 1000;
+    i++;
+  }
   return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[i]}`;
 }
 

@@ -109,6 +109,14 @@ test('list shortfalls count every duplicate copy once per list', () => {
   assert.deepEqual(shortfalls.get('l1')?.duplicates, { waypoints: 2, tracks: 0, routes: 0 });
 });
 
+test('formatBytes promotes rounded kilobytes to megabytes', () => {
+  assert.equal(formatBytes(999_999), '1.0 MB');
+});
+
+test('formatBytes promotes rounded megabytes to gigabytes', () => {
+  assert.equal(formatBytes(999_999_999), '1.0 GB');
+});
+
 /**
  * A SourceFile (intake.js) over bytes in memory, as test/reader-vs-fixtures.test.js makes it.
  * @param {string} name
