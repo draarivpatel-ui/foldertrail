@@ -360,7 +360,7 @@ export function listShortfalls(preview) {
     for (const id of new Set(n.listIds)) entry(id).notConverted[key[n.kind]]++;
   }
   for (const d of preview.duplicates) {
-    for (const id of new Set(d.listIds ?? [])) entry(id).duplicates[key[d.kind]] += d.copies;
+    for (const id of new Set(d.listIds ?? [])) entry(id).duplicates[key[d.kind]]++;
   }
   return out;
 }
