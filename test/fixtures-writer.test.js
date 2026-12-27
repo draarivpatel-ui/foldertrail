@@ -6,6 +6,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ByteSink, encodeText, headerBytes, frameRecord, V_BODY, E_BODY, X_BODY, latToSemicircles, lonToSemicircles,
   semicirclesToDegrees, msToSeconds, waypointBody, trackBody, routeBody, buildLibrary, prng, makeUuid, TWO31,
@@ -639,4 +644,36 @@ test('.Backup variants: deflated, ZIP64 and without folder entries', async () =>
     if (opts.directories === false) assert.equal(archive.entries.length, files.length);
   }
   assert.throws(() => backupEntries(built, { name: '../escape' }), RangeError);
+});
+
+test('the fixture CLI refuses existing paths before writing anything', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bcr-fixtures-cli-'));
+  const root = join(dir, 'minimal');
+  const userFile = join(root, 'Database', 'user.txt');
+  const backup = join(dir, 'minimal.Backup');
+  const expected = join(dir, 'minimal.expected.json');
+  const nested = join(dir, 'nested-tree');
+  const snapshot = () => ({
+    nested: existsSync(nested),
+    user: existsSync(userFile) ? readFileSync(userFile, 'utf8') : null,
+    backup: existsSync(backup) ? readFileSync(backup, 'utf8') : null,
+    expected: existsSync(expected) ? readFileSync(expected, 'utf8') : null,
+  });
+  try {
+    mkdirSync(join(root, 'Database'), { recursive: true });
+    writeFileSync(userFile, 'keep the user file');
+    writeFileSync(backup, 'keep the user backup');
+    writeFileSync(expected, 'keep the user expectation');
+    const before = snapshot();
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL('../tools/fixtures/build.js', import.meta.url)), dir, 'nested-tree', 'minimal'],
+      { encoding: 'utf8' },
+    );
+    assert.deepEqual(snapshot(), before, 'existing files and the not-yet-written scenario are untouched');
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /refusing to replace .*minimal: choose a new empty output folder/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

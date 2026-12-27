@@ -26,17 +26,21 @@ if (args.length === 0 || args[0].startsWith('-')) {
 const out = path.resolve(args[0]);
 const chosen = args.length > 1 ? args.slice(1).map((n) => getScenario(n)) : SCENARIOS;
 
+// Refuse every existing target before building or writing any scenario.
+for (const s of chosen) {
+  const root = path.join(out, s.name);
+  const targets = [root, path.join(out, `${s.name}.Backup`), path.join(out, `${s.name}.expected.json`)];
+  for (const target of targets) {
+    if (fs.existsSync(target)) {
+      console.error(`refusing to replace ${target}: choose a new empty output folder`);
+      process.exit(1);
+    }
+  }
+}
+
 for (const s of chosen) {
   const { built, expected, exercises } = buildScenario(s);
   const root = path.join(out, s.name);
-  if (fs.existsSync(root)) {
-    // Only ever replace a folder this tool wrote before; never delete anything else.
-    if (!fs.existsSync(path.join(root, 'Database')) || fs.readdirSync(root).some((n) => n !== 'Database')) {
-      console.error(`refusing to replace ${root}: it was not written by this tool`);
-      process.exit(1);
-    }
-    fs.rmSync(path.join(root, 'Database'), { recursive: true, force: true });
-  }
   const db = path.join(root, 'Database', built.databaseVersion);
   for (const [rel, bytes] of built.files) {
     const file = path.join(db, rel);
