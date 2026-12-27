@@ -1637,6 +1637,7 @@ test('the done view says where the files are for the options chosen, not always 
   assert.match(perItem, /a folder for each list/);
   const flat = words({ kml: false, perItem: false }, true);
   assert.match(flat, /grouped by type/);
+  assert.doesNotMatch(flat, /Waypoints\.gpx|Tracks\.gpx|Routes\.gpx/, 'no file is named when that kind may be absent');
   assert.doesNotMatch(flat, /in your folders|KML/);
   const html = readFileSync(new URL('../site/app/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /holds one file per\s+list, in your folders/, 'the static sentence is gone (it was false for the other options)');
