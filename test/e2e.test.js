@@ -33,6 +33,15 @@ import { summarySentence } from '../src/app/ui.js';
 // ---------------------------------------------------------------------------------------------
 // The harness itself (always on)
 
+test('e2e harness: Permissions-Policy warnings are not CSP violations', async () => {
+  const { isCspLogEntry } = await import('../tools/e2e/run.js');
+  assert.equal(typeof isCspLogEntry, 'function', 'the CSP log classifier is missing');
+  assert.equal(isCspLogEntry({ source: 'security', text: "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'." }), false);
+  assert.equal(isCspLogEntry({ source: 'security', text: 'Content Security Policy: blocked a script' }), true);
+  assert.equal(isCspLogEntry({ source: 'network', text: 'Content Security Policy: blocked a script' }), true);
+  assert.equal(isCspLogEntry({ source: 'network', text: 'ordinary network warning' }), false);
+});
+
 /** A fixture item as the app's model item, for the real GPX writer. */
 function toModel(/** @type {any} */ item, /** @type {number} */ i) {
   if (item.kind === 'waypoint') return { ...item, id: `x${i}`, symbol: '' };

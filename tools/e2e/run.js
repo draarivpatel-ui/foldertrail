@@ -206,6 +206,16 @@ export async function writeFixtures(dir, names, bulk) {
   return out;
 }
 
+/**
+ * Security logs can contain Permissions-Policy warnings, which are not Content-Security-Policy violations.
+ * @param {{source?: string, text?: string}} entry
+ */
+export function isCspLogEntry(entry) {
+  const text = String(entry.text ?? '');
+  if (entry.source === 'security' && text.startsWith('Error with Permissions-Policy header:')) return false;
+  return entry.source === 'security' || /Content Security Policy/i.test(text);
+}
+
 // ---------------------------------------------------------------------------------------------
 // One run
 
@@ -330,7 +340,7 @@ async function runSteps(ctx, scenario, intake, options, result, state) {
         if (expected404) result.consoleWarnings.push(`expected: ${text}`);
         else if (e.level === 'error') result.consoleErrors.push(text);
         else if (e.level === 'warning') result.consoleWarnings.push(text);
-        if (e.source === 'security' || /Content Security Policy/i.test(String(e.text))) result.csp.push(text);
+        if (isCspLogEntry(e)) result.csp.push(text);
         break;
       }
       case 'Audits.issueAdded':
