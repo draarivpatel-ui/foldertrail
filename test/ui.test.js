@@ -14,6 +14,7 @@ import {
   formatNumber,
   groupNotConverted,
   joinWords,
+  listShortfalls,
   metaLine,
   normalisePreview,
   normaliseProblems,
@@ -98,6 +99,15 @@ test('formatBytes and safeZipName', () => {
   for (const bad of ['../evil.zip', 'a/b.zip', 'x.exe', '', null, '.hidden.zip', `${'a'.repeat(200)}.zip`]) {
     assert.equal(safeZipName(bad, day), 'foldertrail-export-2026-10-06.zip', String(bad));
   }
+});
+
+test('list shortfalls count one duplicate name in each of two lists', () => {
+  const preview = normalisePreview(samplePreview({
+    duplicates: [{ kind: 'waypoint', name: 'Fuel', copies: 2, listIds: ['l1', 'l2'] }],
+  }));
+  const shortfalls = listShortfalls(preview);
+  assert.deepEqual(shortfalls.get('l1')?.duplicates, { waypoints: 1, tracks: 0, routes: 0 });
+  assert.deepEqual(shortfalls.get('l2')?.duplicates, { waypoints: 1, tracks: 0, routes: 0 });
 });
 
 test('formatBytes promotes rounded kilobytes to megabytes', () => {
