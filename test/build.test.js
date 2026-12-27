@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile, readdir, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile, readdir, lstat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
@@ -91,6 +91,70 @@ test('build refuses to replace a folder it did not make, or one that overlaps th
     assert.equal(await readFile(join(root, 'dist/precious.txt'), 'utf8'), 'keep me');
     await assert.rejects(build({ root, outDir: join(root, 'site/out') }), /separate from the site folder/);
     await assert.rejects(build({ root, outDir: root }), BuildError);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('output safety: an ordinary file at --out survives refusal', async () => {
+  const root = await fixtureRepo();
+  const out = join(root, 'dist');
+  try {
+    await writeFile(out, 'keep me');
+    const error = await build({ root, outDir: out }).then(() => null, (e) => e);
+    assert.equal((await lstat(out)).isFile(), true, 'the ordinary output file was replaced');
+    assert.equal(await readFile(out, 'utf8'), 'keep me');
+    assert.ok(error instanceof BuildError, 'the build accepted an ordinary output file');
+    assert.match(error.message, /not a folder/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('output safety: a directory symbolic link at --out survives refusal', async () => {
+  const root = await fixtureRepo();
+  const out = join(root, 'dist');
+  const target = join(root, 'marked');
+  try {
+    await build({ root, outDir: target });
+    await writeFile(join(target, 'precious.txt'), 'keep me');
+    await symlink(target, out, 'dir');
+    const error = await build({ root, outDir: out }).then(() => null, (e) => e);
+    assert.equal((await lstat(out)).isSymbolicLink(), true, 'the directory output link was replaced');
+    assert.equal(await readFile(join(target, 'precious.txt'), 'utf8'), 'keep me');
+    assert.ok(error instanceof BuildError, 'the build accepted a directory symbolic link');
+    assert.match(error.message, /not a folder/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('output safety: a dangling symbolic link at --out survives refusal', async () => {
+  const root = await fixtureRepo();
+  const out = join(root, 'dist');
+  try {
+    await symlink(join(root, 'missing-target'), out, 'dir');
+    const error = await build({ root, outDir: out }).then(() => null, (e) => e);
+    assert.equal((await lstat(out)).isSymbolicLink(), true, 'the dangling output link was replaced');
+    assert.ok(error instanceof BuildError, 'the build accepted a dangling symbolic link');
+    assert.match(error.message, /not a folder/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('output safety: inexact marker text cannot authorize deletion', async () => {
+  const root = await fixtureRepo();
+  const out = join(root, 'dist');
+  try {
+    await mkdir(out);
+    await writeFile(join(out, '.foldertrail-build'), 'not a build marker\n');
+    await writeFile(join(out, 'precious.txt'), 'keep me');
+    const error = await build({ root, outDir: out }).then(() => null, (e) => e);
+    assert.equal(await readFile(join(out, 'precious.txt'), 'utf8').catch(() => null), 'keep me', 'the precious file was deleted');
+    assert.equal(await readFile(join(out, '.foldertrail-build'), 'utf8').catch(() => null), 'not a build marker\n');
+    assert.ok(error instanceof BuildError, 'the build accepted an inexact marker');
+    assert.match(error.message, /was not made by this script/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

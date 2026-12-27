@@ -46,8 +46,9 @@ node tools/serve.js      # serves dist/ at http://127.0.0.1:8787/ (the converter
 
 `tools/serve.js` listens on 127.0.0.1 only and sends every file with the headers from `site/_headers`, the module
 worker included, so the page runs under its real Content-Security-Policy. Options: `--port`, `--root`, `--headers`.
-`node tools/build.js --out <dir>` builds somewhere else; the build replaces only a folder marked by an earlier build or
-an empty folder.
+`node tools/build.js --out <dir>` builds somewhere else; the build replaces only an empty folder or a folder whose
+`.foldertrail-build` file has the exact text written by an earlier build. It refuses every other existing output,
+including ordinary files and symbolic links.
 
 To try a library without a real one, build a synthetic one with `node tools/fixtures/build.js <out-dir> [scenario…]`
 (`--list` shows the scenarios; every name, place and time in them is made up). Choose a new empty output folder: the

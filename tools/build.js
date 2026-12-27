@@ -23,7 +23,7 @@
 //
 // Usage: node tools/build.js [--out <dir>]
 
-import { mkdir, readdir, readFile, rename, rm, stat, copyFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, lstat, rename, rm, stat, copyFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +32,7 @@ export const REPO_ROOT = resolve(HERE, '..');
 
 /** Marks a folder this script made, so it is the only kind of folder it will ever delete. */
 const MARKER = '.foldertrail-build';
+const MARKER_TEXT = 'Made by tools/build.js. This whole folder is replaced on every build.\n';
 
 /** Files under src/ that are development tools, not part of the app. */
 const SRC_EXCLUDE = new Set(['app/probe.js']);
@@ -101,7 +102,7 @@ export async function build(options = {}) {
     problems.push(...checkHeadersFile(files.includes('_headers') ? await readFile(join(staging, '_headers'), 'utf8') : null, requireCsp));
     if (problems.length > 0) throw new BuildError(problems);
 
-    await writeFile(join(staging, MARKER), 'Made by tools/build.js. This whole folder is replaced on every build.\n');
+    await writeFile(join(staging, MARKER), MARKER_TEXT);
     await rm(outDir, { recursive: true, force: true });
     await rename(staging, outDir);
     return { outDir, files: files.sort(), warnings };
@@ -536,20 +537,43 @@ async function isDir(dir) {
 }
 
 /**
- * The output folder is replaced on every build, so it may only be a folder this script made (it holds the
- * marker file), an empty folder, or nothing yet.
+ * @param {string} dir
+ * @returns {Promise<boolean>}
+ */
+async function madeByBuild(dir) {
+  const marker = join(dir, MARKER);
+  try {
+    if (!(await lstat(marker)).isFile()) return false;
+    return (await readFile(marker, 'utf8')) === MARKER_TEXT;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+/**
+ * The output folder is replaced on every build, so it may only be a real folder this script made (with the exact
+ * marker text), an empty folder, or nothing yet. Files and symbolic links are refused.
  * @param {string} outDir
  */
 async function assertRemovable(outDir) {
-  let entries;
+  let info;
   try {
-    entries = await readdir(outDir);
-  } catch {
-    return;
+    info = await lstat(outDir);
+  } catch (error) {
+    if (error.code === 'ENOENT') return;
+    throw error;
   }
-  if (entries.length === 0 || entries.includes(MARKER)) return;
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    throw new BuildError([
+      `${outDir} exists and is not a folder this script can replace (symbolic links are refused). Move it away or choose another --out.`,
+    ]);
+  }
+  const entries = await readdir(outDir);
+  if (entries.length === 0) return;
+  if (entries.includes(MARKER) && (await madeByBuild(outDir))) return;
   throw new BuildError([
-    `${outDir} exists and was not made by this script (no ${MARKER} file in it). Move it away or choose another --out.`,
+    `${outDir} exists and was not made by this script (${MARKER} is missing or its text differs). Move it away or choose another --out.`,
   ]);
 }
 
