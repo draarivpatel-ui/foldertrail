@@ -5,7 +5,8 @@
 //
 // The browser part is OPT-IN, so the normal suite stays fast. Run it through the heavy-job wrapper:
 //   env BCR_E2E=1 node --test test/e2e.test.js
-// BCR_E2E_OUT=<dir> keeps the build, fixtures, downloads and summary.md there (default: a temporary folder, removed).
+// BCR_E2E_OUT=<dir> keeps the build, downloads and summary.md there (default: a temporary folder, removed).
+// Each run removes only its own temporary fixture folder under the output directory.
 // BCR_E2E_ONLY=name,name limits the scenarios (the per-scenario tests of the others are then skipped).
 //
 // The first tests below always run (no browser, milliseconds): they check the harness's own GPX reader and

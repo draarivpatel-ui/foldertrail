@@ -68,7 +68,8 @@ env BCR_E2E=1 node --test test/e2e.test.js
 node tools/e2e/run.js --out <scratch-dir> [--no-bulk] [scenario …]
 ```
 
-`BCR_E2E_OUT=<dir>` keeps the build, fixtures, downloads, `summary.md` and `results.json`; `BCR_E2E_ONLY=a,b` limits
-the scenarios (real samples by their names, `real-run1`, `real-run2`); the CLI runs every real sample unless given
+`BCR_E2E_OUT=<dir>` keeps the build, downloads, `summary.md` and `results.json`. Each run writes fixtures into its own
+temporary folder under this directory and removes only that folder afterward. `BCR_E2E_ONLY=a,b` limits the scenarios
+(real samples by their names, `real-run1`, `real-run2`); the CLI runs every real sample unless given
 `--no-real` or a list of names. Without `BCR_E2E=1` only the harness's own fast tests run. Needs Google Chrome in /Applications (or
 `BCR_E2E_CHROME`) and `/usr/bin/xmllint` (part of macOS).

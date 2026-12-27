@@ -26,7 +26,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from '../build.js';
@@ -864,7 +864,7 @@ function escapeXml(s) {
 
 /**
  * @typedef {object} E2EOptions
- * @property {string} outDir           scratch folder (dist, fixtures, downloads, summary)
+ * @property {string} outDir           scratch folder (dist, downloads, summary; temporary fixtures are removed)
  * @property {string[]} [scenarios]    default: all of them
  * @property {('folder'|'backup')[]} [intakes]
  * @property {string[]} [versionFolderScenarios]  also hand these over as the 4.8 folder itself (default: two)
@@ -890,57 +890,61 @@ export async function runE2E(options) {
   await mkdir(outDir, { recursive: true });
   const dist = await buildTestSite(outDir);
   if (options.patchDist) await options.patchDist(dist);
-  const fixtureDir = join(outDir, 'fixtures');
-  const bulk = options.bulk === false ? null : bulkScenario();
-  const fixtures = await writeFixtures(fixtureDir, names, bulk);
-  const real = options.real ?? [];
-  for (const [name, fx] of await writeRealSamples(fixtureDir, real)) fixtures.set(name, fx);
-  const server = await startServer({ root: dist });
-  if (server.usingFallbackCsp) log('warning: site/_headers was not read; the fallback policy is in use');
-  const chrome = await launchChrome(outDir);
-  /** @type {RunResult[]} */
-  const results = [];
+  const fixtureDir = await mkdtemp(join(outDir, 'fixtures-'));
   try {
-    const ctx = { cdp: chrome.cdp, serverUrl: server.url, fixtures, fixtureDir, outDir };
-    const all = [...names, ...(bulk ? [bulk.name] : [])];
-    for (const name of all) {
-      for (const intake of intakes) {
-        const r = await runOne(ctx, name, intake);
+    const bulk = options.bulk === false ? null : bulkScenario();
+    const fixtures = await writeFixtures(fixtureDir, names, bulk);
+    const real = options.real ?? [];
+    for (const [name, fx] of await writeRealSamples(fixtureDir, real)) fixtures.set(name, fx);
+    const server = await startServer({ root: dist });
+    if (server.usingFallbackCsp) log('warning: site/_headers was not read; the fallback policy is in use');
+    const chrome = await launchChrome(outDir);
+    /** @type {RunResult[]} */
+    const results = [];
+    try {
+      const ctx = { cdp: chrome.cdp, serverUrl: server.url, fixtures, fixtureDir, outDir };
+      const all = [...names, ...(bulk ? [bulk.name] : [])];
+      for (const name of all) {
+        for (const intake of intakes) {
+          const r = await runOne(ctx, name, intake);
+          results.push(r);
+          options.onResult?.(r);
+          log(`${r.status.padEnd(4)} ${name} (${intake}) ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.slice(0, 8).join('\n       ')}` : ''}`);
+        }
+      }
+      // Real BaseCamp output with made-up content, each handed over as its sample says (folder, 4.8 folder, BaseCamp's
+      // own .Backup).
+      for (const name of real) {
+        for (const intake of /** @type {any} */ (REAL_SAMPLES.find((s) => s.name === name)).intakes) {
+          const r = await runOne(ctx, name, intake);
+          results.push(r);
+          options.onResult?.(r);
+          log(`${r.status.padEnd(4)} ${name} (${intake}) ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.slice(0, 8).join('\n       ')}` : ''}`);
+        }
+      }
+      // The common route B in the guide: drag the version folder ("4.8") itself rather than the folder above it.
+      for (const name of (options.versionFolderScenarios ?? ['nested-tree', 'tracks-elevation-time']).filter((n) => names.includes(n))) {
+        const r = await runOne(ctx, name, 'version-folder');
         results.push(r);
         options.onResult?.(r);
-        log(`${r.status.padEnd(4)} ${name} (${intake}) ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.slice(0, 8).join('\n       ')}` : ''}`);
+        log(`${r.status.padEnd(4)} ${name} (version-folder) ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.slice(0, 8).join('\n       ')}` : ''}`);
       }
-    }
-    // Real BaseCamp output with made-up content, each handed over as its sample says (folder, 4.8 folder, BaseCamp's
-    // own .Backup).
-    for (const name of real) {
-      for (const intake of /** @type {any} */ (REAL_SAMPLES.find((s) => s.name === name)).intakes) {
-        const r = await runOne(ctx, name, intake);
+      if (names.includes('minimal') && options.refusedKeyRun !== false) {
+        const r = await runOne(ctx, 'minimal', 'backup', { licence: 'refused' });
+        r.scenario = 'minimal (key refused)';
         results.push(r);
         options.onResult?.(r);
-        log(`${r.status.padEnd(4)} ${name} (${intake}) ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.slice(0, 8).join('\n       ')}` : ''}`);
+        log(`${r.status.padEnd(4)} ${r.scenario} ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.join('\n       ')}` : ''}`);
       }
+    } finally {
+      await chrome.close();
+      await server.close();
     }
-    // The common route B in the guide: drag the version folder ("4.8") itself rather than the folder above it.
-    for (const name of (options.versionFolderScenarios ?? ['nested-tree', 'tracks-elevation-time']).filter((n) => names.includes(n))) {
-      const r = await runOne(ctx, name, 'version-folder');
-      results.push(r);
-      options.onResult?.(r);
-      log(`${r.status.padEnd(4)} ${name} (version-folder) ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.slice(0, 8).join('\n       ')}` : ''}`);
-    }
-    if (names.includes('minimal') && options.refusedKeyRun !== false) {
-      const r = await runOne(ctx, 'minimal', 'backup', { licence: 'refused' });
-      r.scenario = 'minimal (key refused)';
-      results.push(r);
-      options.onResult?.(r);
-      log(`${r.status.padEnd(4)} ${r.scenario} ${r.outcome} ${r.ms} ms${r.problems.length ? `\n       ${r.problems.join('\n       ')}` : ''}`);
-    }
+    const sizes = new Map([...fixtures].map(([k, v]) => [k, v.bytes]));
+    return { results, chrome: chrome.version, sizes };
   } finally {
-    await chrome.close();
-    await server.close();
+    await rm(fixtureDir, { recursive: true, force: true });
   }
-  const sizes = new Map([...fixtures].map(([k, v]) => [k, v.bytes]));
-  return { results, chrome: chrome.version, sizes };
 }
 
 /**
