@@ -1442,6 +1442,33 @@ body.is-dragging .dropzone-edge-rect {
   }
 }
 
+@media (max-width: 18em) {
+  .steps-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .step {
+    grid-template-columns: 20px minmax(0, 1fr);
+    justify-items: start;
+    gap: 12px;
+    padding: 7px 0;
+    text-align: left;
+  }
+
+  .step + .step::before {
+    left: 9.25px;
+    right: auto;
+    top: -7px;
+    width: 1.5px;
+    height: 14px;
+    background: repeating-linear-gradient(to bottom, var(--line-strong) 0 3px, transparent 3px 6px);
+  }
+
+  .step.is-done + .step::before {
+    background: var(--accent);
+  }
+}
+
 /* Names in the "Duplicate names" bucket */
 .also-names {
   display: grid;
