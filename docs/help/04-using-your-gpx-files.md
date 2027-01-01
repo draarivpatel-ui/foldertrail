@@ -101,7 +101,7 @@ Most map apps import GPX files. Look for Import or Open in the app.
   — *checked by the writer on 6 October 2026.*
 - Garmin, Tread Owner's Manual, "Transferring GPX Files From Your Computer".
   https://www8.garmin.com/manuals/webhelp/GUID-16B1D74D-857B-4FFB-8DE2-A0960FE0D090/EN-US/GUID-CACE2D6E-A614-4AB9-9924-35BAFDE21913.html
-  — *checked by the writer on 6 October 2026.*
+  — *checked by the writer on 6 October 2026, address renewed on 1 January 2027.*
 - Garmin, GPSMAP 67 Owner's Manual, "Transferring Files to Your Device".
   https://www8.garmin.com/manuals/webhelp/GUID-5724F4C0-7557-4C51-BF07-54A567FA4600/EN-US/GUID-7E9B2540-FC7A-4233-97E3-8703987AD8E5.html
   — *checked by the writer on 6 October 2026.*
